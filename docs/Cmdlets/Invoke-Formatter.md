@@ -85,6 +85,25 @@ Invoke-Formatter -ScriptDefinition $scriptDefinition -Settings /path/to/settings
 
 ## PARAMETERS
 
+### -CommandLookupPool
+
+A runspace pool, owned by the caller, whose session state answers the command lookups that rules
+make during this call. A host passes it so that rules see the commands of its own session. Without
+it, lookups use a process-wide cache over a default session state. The caller keeps the pool open
+for as long as it passes it, and closes it.
+
+```yaml
+Type: RunspacePool
+Parameter Sets: (All)
+Aliases:
+
+Required: False
+Position: Named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
 ### -Range
 
 The range within which formatting should take place. The value of this parameter must be an array of
