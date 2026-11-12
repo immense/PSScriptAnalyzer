@@ -5,7 +5,7 @@
 # because the command cache that callers without a pool share is a process-wide singleton.
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('ExplicitPool', 'CallerWithoutPool', 'StockThenExplicitThenStock', 'Formatter', 'SameThread')]
+    [ValidateSet('ExplicitPool', 'CallerWithoutPool', 'StockThenExplicitThenStock', 'Formatter', 'SameThread', 'NestedCallWithoutPool')]
     [string] $Case,
 
     [Parameter(Mandatory)]
@@ -56,18 +56,26 @@ function Invoke-InPool {
     }
 }
 
+# ChildItem is the control: Get-ChildItem resolves in every state, so its record shows the rule ran.
 $analyzeScript = {
     param($LookupPool)
-    $arguments = @{ ScriptDefinition = 'PssaLookupProbe'; IncludeRule = 'PSAvoidUsingCmdletAliases' }
+    $arguments = @{ ScriptDefinition = 'PssaLookupProbe; ChildItem'; IncludeRule = 'PSAvoidUsingCmdletAliases' }
     if ($LookupPool) { $arguments.CommandLookupPool = $LookupPool }
     Invoke-ScriptAnalyzer @arguments
 }.ToString()
 
 # True when the analyzer resolved Get-PssaLookupProbe: the rule then reports the missing Get- prefix.
+function Test-ProbeRecords {
+    param($Records)
+    if (-not ($Records | Where-Object { $_.Message -like "*'Get-ChildItem'*" })) {
+        throw "The control record is missing, so the rule did not run: $($Records | Out-String)"
+    }
+    [bool] ($Records | Where-Object { $_.RuleName -eq 'PSAvoidUsingCmdletAliases' -and $_.Message -like "*'Get-PssaLookupProbe'*" })
+}
+
 function Test-ProbeResolved {
     param($Pool, $LookupPool)
-    $records = Invoke-InPool -Pool $Pool -Script $analyzeScript -Arguments @{ LookupPool = $LookupPool }
-    [bool] ($records | Where-Object { $_.RuleName -eq 'PSAvoidUsingCmdletAliases' -and $_.Message -like "*'Get-PssaLookupProbe'*" })
+    Test-ProbeRecords (Invoke-InPool -Pool $Pool -Script $analyzeScript -Arguments @{ LookupPool = $LookupPool })
 }
 
 function Get-PipelineThreadId {
@@ -98,6 +106,21 @@ $result = switch ($Case) {
         $settings = @{ IncludeRules = @('PSUseCorrectCasing'); Rules = @{ PSUseCorrectCasing = @{ Enable = $true } } }
         $formatScript = { param($LookupPool, $Settings) Invoke-Formatter -ScriptDefinition 'get-pssalookupprobe' -Settings $Settings -CommandLookupPool $LookupPool }.ToString()
         @{ Formatted = (Invoke-InPool -Pool $callerPool -Script $formatScript -Arguments @{ LookupPool = $lookupPool; Settings = $settings })[0] }
+    }
+    'NestedCallWithoutPool' {
+        # The inner call runs on the same thread while the outer call, which has a pool, writes its output.
+        $nestedScript = {
+            param($LookupPool)
+            $nested = $null
+            Invoke-ScriptAnalyzer -ScriptDefinition 'PssaLookupProbe; ChildItem' -IncludeRule PSAvoidUsingCmdletAliases -CommandLookupPool $LookupPool |
+                ForEach-Object {
+                    if ($null -eq $nested) {
+                        $nested = @(Invoke-ScriptAnalyzer -ScriptDefinition 'PssaLookupProbe; ChildItem' -IncludeRule PSAvoidUsingCmdletAliases)
+                    }
+                }
+            $nested
+        }.ToString()
+        @{ NestedResolved = Test-ProbeRecords (Invoke-InPool -Pool $callerPool -Script $nestedScript -Arguments @{ LookupPool = $lookupPool }) }
     }
     'SameThread' {
         $threadBefore = Get-PipelineThreadId -Pool $callerPool

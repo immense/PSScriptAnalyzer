@@ -33,16 +33,12 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer
         /// <summary>The cache of the innermost active scope, or null outside any scope.</summary>
         internal static CommandInfoCache Current => s_current.Value;
 
-        /// <summary>Returns null, and so leaves stock behaviour, when <paramref name="pool"/> is null.</summary>
-        internal static CommandLookupScope Enter(RunspacePool pool)
-        {
-            if (pool == null)
-            {
-                return null;
-            }
-
-            return new CommandLookupScope(s_caches.GetValue(pool, callerPool => new CommandInfoCache(callerPool)));
-        }
+        /// <summary>
+        /// Without a <paramref name="pool"/>, the scope still clears the current cache, so a call with no pool gets
+        /// stock lookups even when it runs inside another call's scope (a nested pipeline on the same thread).
+        /// </summary>
+        internal static CommandLookupScope Enter(RunspacePool pool) =>
+            new CommandLookupScope(pool == null ? null : s_caches.GetValue(pool, callerPool => new CommandInfoCache(callerPool)));
 
         public void Dispose() => s_current.Value = _previous;
     }

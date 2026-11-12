@@ -49,6 +49,10 @@ Describe 'CommandLookupPool' {
         (Invoke-LookupCase 'Formatter').Formatted | Should -BeExactly 'Get-PssaLookupProbe'
     }
 
+    It 'keeps stock lookups for a call without a pool that runs inside a call with a pool' {
+        (Invoke-LookupCase 'NestedCallWithoutPool').NestedResolved | Should -BeFalse
+    }
+
     It 'restores stock lookups for the next call on the same pipeline thread' {
         $result = Invoke-LookupCase 'SameThread'
         $result.SameThread | Should -BeTrue
