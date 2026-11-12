@@ -90,7 +90,10 @@ Invoke-Formatter -ScriptDefinition $scriptDefinition -Settings /path/to/settings
 A runspace pool, owned by the caller, whose session state answers the command lookups that rules
 make during this call. A host passes it so that rules see the commands of its own session. Without
 it, lookups use a process-wide cache over a default session state. The caller keeps the pool open
-for as long as it passes it, and closes it.
+for as long as it passes it, and closes it. Pass a pool other than the one this command runs in, with
+a runspace free for lookups: rules wait for one, and a rule that waits too long is dropped. Lookups are
+cached for the life of the pool, so a command the pool's state gains later is not seen. Aliases are
+still read from the session state of the first caller in the process.
 
 ```yaml
 Type: RunspacePool
