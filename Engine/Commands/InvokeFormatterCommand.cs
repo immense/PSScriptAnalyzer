@@ -16,6 +16,10 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Commands
     [OutputType(typeof(string))]
     public class InvokeFormatterCommand : PSCmdlet, IOutputWriter
     {
+        /// <summary>Gets or sets the caller-owned pool for command discovery.</summary>
+        [Parameter(DontShow = true)]
+        public System.Management.Automation.Runspaces.RunspacePool CommandLookupPool { get; set; }
+
         private const string defaultSettingsPreset = "CodeFormatting";
         private Settings inputSettings;
         private Range range;
@@ -65,6 +69,11 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Commands
 
         protected override void BeginProcessing()
         {
+            CommandLookupScope.WithPool(CommandLookupPool, BeginProcessingCore);
+        }
+
+        private void BeginProcessingCore()
+        {
 #if DEBUG
             if (attachAndDebug)
             {
@@ -107,6 +116,11 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Commands
 
         protected override void ProcessRecord()
         {
+            CommandLookupScope.WithPool(CommandLookupPool, ProcessRecordCore);
+        }
+
+        private void ProcessRecordCore()
+        {
             // todo add tests to check range formatting
             string formattedScriptDefinition;
             formattedScriptDefinition = Formatter.Format(ScriptDefinition, inputSettings, range, this);
@@ -114,6 +128,11 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Commands
         }
 
         protected override void EndProcessing()
+        {
+            CommandLookupScope.WithPool(CommandLookupPool, EndProcessingCore);
+        }
+
+        private void EndProcessingCore()
         {
             ScriptAnalyzer.Instance.CleanUp();
             base.EndProcessing();

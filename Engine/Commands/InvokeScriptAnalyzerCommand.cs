@@ -27,6 +27,10 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Commands
   [OutputType(typeof(DiagnosticRecord), typeof(SuppressedRecord))]
   public class InvokeScriptAnalyzerCommand : PSCmdlet, IOutputWriter
   {
+    /// <summary>Gets or sets the caller-owned pool for command discovery.</summary>
+    [Parameter(DontShow = true)]
+    public System.Management.Automation.Runspaces.RunspacePool CommandLookupPool { get; set; }
+
     private const string ParameterSet_Path_SuppressedOnly = nameof(Path) + "_" + nameof(SuppressedOnly);
     private const string ParameterSet_Path_IncludeSuppressed = nameof(Path) + "_" + nameof(IncludeSuppressed);
     private const string ParameterSet_ScriptDefinition_SuppressedOnly = nameof(ScriptDefinition) + "_" + nameof(SuppressedOnly);
@@ -270,6 +274,11 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Commands
     /// </summary>
     protected override void BeginProcessing()
     {
+        CommandLookupScope.WithPool(CommandLookupPool, BeginProcessingCore);
+    }
+
+    private void BeginProcessingCore()
+    {
       // Initialize helper
 #if DEBUG
       if (attachAndDebug)
@@ -382,6 +391,11 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Commands
     /// </summary>
     protected override void ProcessRecord()
     {
+        CommandLookupScope.WithPool(CommandLookupPool, ProcessRecordCore);
+    }
+
+    private void ProcessRecordCore()
+    {
       if (stopProcessing)
       {
         stopProcessing = false;
@@ -418,6 +432,11 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Commands
     }
 
     protected override void EndProcessing()
+    {
+        CommandLookupScope.WithPool(CommandLookupPool, EndProcessingCore);
+    }
+
+    private void EndProcessingCore()
     {
       ScriptAnalyzer.Instance.CleanUp();
       base.EndProcessing();

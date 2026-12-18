@@ -105,7 +105,10 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer
         /// <summary>
         /// Store of command info objects for commands. Memoizes results.
         /// </summary>
-        private CommandInfoCache CommandInfoCache => _commandInfoCacheLazy.Value;
+        private CommandInfoCache CommandInfoCache =>
+            CommandLookupScope.Current.Value is { } pool
+                ? CommandLookupScope.GetCache(pool)
+                : _commandInfoCacheLazy.Value;
 
         #endregion
 

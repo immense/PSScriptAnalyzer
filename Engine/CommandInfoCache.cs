@@ -25,7 +25,16 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer
     {
       _commandInfoCache = new ConcurrentDictionary<CommandLookupKey, Lazy<CommandInfo>>();
       _runspacePool = RunspaceFactory.CreateRunspacePool(1, 10);
+      _ownsPool = true;
       _runspacePool.Open();
+    }
+
+    private readonly bool _ownsPool;
+
+    internal CommandInfoCache(RunspacePool pool)
+    {
+      _commandInfoCache = new ConcurrentDictionary<CommandLookupKey, Lazy<CommandInfo>>();
+      _runspacePool = pool ?? throw new ArgumentNullException(nameof(pool));
     }
 
     /// <summary>Dispose the runspace pool</summary>
@@ -42,7 +51,7 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer
         return;
       }
 
-      if (disposing)
+      if (disposing && _ownsPool)
       {
         _runspacePool.Dispose();
       }
