@@ -274,16 +274,7 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Commands
     /// </summary>
     protected override void BeginProcessing()
     {
-        var previous = CommandLookupScope.Current.Value;
-        try
-        {
-            CommandLookupScope.Current.Value = CommandLookupPool;
-            BeginProcessingCore();
-        }
-        finally
-        {
-            CommandLookupScope.Current.Value = previous;
-        }
+        CommandLookupScope.WithPool(CommandLookupPool, BeginProcessingCore);
     }
 
     private void BeginProcessingCore()
@@ -400,16 +391,7 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Commands
     /// </summary>
     protected override void ProcessRecord()
     {
-        var previous = CommandLookupScope.Current.Value;
-        try
-        {
-            CommandLookupScope.Current.Value = CommandLookupPool;
-            ProcessRecordCore();
-        }
-        finally
-        {
-            CommandLookupScope.Current.Value = previous;
-        }
+        CommandLookupScope.WithPool(CommandLookupPool, ProcessRecordCore);
     }
 
     private void ProcessRecordCore()
@@ -451,16 +433,7 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Commands
 
     protected override void EndProcessing()
     {
-        var previous = CommandLookupScope.Current.Value;
-        try
-        {
-            CommandLookupScope.Current.Value = CommandLookupPool;
-            EndProcessingCore();
-        }
-        finally
-        {
-            CommandLookupScope.Current.Value = previous;
-        }
+        CommandLookupScope.WithPool(CommandLookupPool, EndProcessingCore);
     }
 
     private void EndProcessingCore()
