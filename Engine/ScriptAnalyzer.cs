@@ -870,10 +870,11 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer
         // assembly beside this one: an application that hosts the analyzer has its own assemblies in that
         // folder, and one with a missing dependency made every analysis fail. User rules come in through
         // -CustomRulePath.
+        private static readonly string s_engineAssemblyName = typeof(ScriptAnalyzer).Assembly.GetName().Name;
         private static readonly string[] s_builtinAssemblyNames =
         {
-            "Microsoft.Windows.PowerShell.ScriptAnalyzer",
-            "Microsoft.Windows.PowerShell.ScriptAnalyzer.BuiltinRules",
+            s_engineAssemblyName,
+            s_engineAssemblyName + ".BuiltinRules",
         };
 
         private IEnumerable<T> GetInterfaceImplementationsFromAssembly<T>() where T : class
