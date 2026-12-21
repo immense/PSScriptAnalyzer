@@ -102,6 +102,9 @@ def check(base, head, target, report=None):
         problems.append("more than one adoption merge: " + ", ".join(t for _, t, _ in adoption))
     head_base = file_at(head, "immy/BASE")
     base_base = file_at(base, "immy/BASE")
+    # The first metadata commit creates both files before the line has a revision to raise.
+    bootstrap = (base_base is None and file_at(base, "immy/REVISION") is None
+                 and head_base == out("rev-parse", base).strip() and not adoption)
     if adoption:
         m, tag, m2 = adoption[0]
         if head_base != tag:
@@ -129,6 +132,8 @@ def check(base, head, target, report=None):
                 if not (adoption and b == adoption[0][1]) and not introduces_base(base, base_base, b, tags):
                     problems.append(f"{c[:12]} sets immy/BASE to {b!r} without an adoption merge of that tag")
             if "immy/REVISION" in files and not adoption:
+                if bootstrap and pr is None and b == head_base and r == "2" and files == METADATA:
+                    continue
                 hotfix = target.startswith("immy/hotfix/")
                 if not (hotfix or set(lines("diff", "--name-only", base, head)) == {"immy/REVISION"}):
                     problems.append(f"{c[:12]} changes immy/REVISION outside a hotfix or revision-only pull request")
@@ -142,6 +147,8 @@ def check(base, head, target, report=None):
     if adoption:
         if head_rev != "1":
             problems.append(f"immy/REVISION at the head is {head_rev!r}; after an adoption merge it is 1")
+    elif bootstrap and head_rev == "2":
+        pass
     elif head_rev != base_rev:
         # Whatever commit changes it, and with whatever else.
         if not (target.startswith("immy/hotfix/") or set(lines("diff", "--name-only", base, head)) == {"immy/REVISION"}):

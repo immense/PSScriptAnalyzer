@@ -1,0 +1,113 @@
+name: Immy analyzer
+on:
+  push:
+    branches: ['immy/**']
+    tags: ['immy/v*']
+  pull_request:
+    branches: ['immy/**']
+permissions:
+  contents: read
+env:
+  UPSTREAM: https://github.com/PowerShell/PSScriptAnalyzer.git
+jobs:
+  allowed-paths:
+    name: Only listed files differ from upstream
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: |
+          base=$(cat immy/BASE)
+          if [[ $base =~ ^[0-9a-f]{40}$ ]]; then
+            git fetch --no-tags "$UPSTREAM" main
+            git merge-base --is-ancestor "$base" FETCH_HEAD
+          else
+            [[ $base =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            test "$(git rev-parse "refs/tags/$base")" = "$(git ls-remote "$UPSTREAM" "refs/tags/$base" | cut -f1)"
+          fi
+          git merge-base --is-ancestor "$base" HEAD
+          immy/check-allowed-paths.sh
+  merge-shape:
+    name: immy-merge-shape
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags --prune "$UPSTREAM" '+refs/tags/1.*:refs/tags/1.*'
+          python3 -B -m unittest discover immy/tests/merge-shape
+          python3 immy/merge-shape.py --base "$BASE" --head "$HEAD" --target "$GITHUB_BASE_REF" --report "$RUNNER_TEMP/report"
+      - if: always()
+        run: cat "$RUNNER_TEMP"/report/*.txt >> "$GITHUB_STEP_SUMMARY"
+  pack:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - shell: pwsh
+        run: |
+          Install-Module platyPS -RequiredVersion 0.14.2 -Scope CurrentUser -Force
+          Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
+          ./build.ps1 -Configuration Release -PSVersion 7
+      - name: Pack and check the release version
+        run: |
+          version=$(sed -n 's/.*<VersionPrefix>\(.*\)<\/VersionPrefix>.*/\1/p' Engine/Engine.csproj).$(cat immy/REVISION)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[1-9][0-9]*$ ]]
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            test "$GITHUB_REF_NAME" = "immy/v$version"
+            test "$(git cat-file -t "$GITHUB_REF")" = commit
+          else
+            version="$version-ci.$GITHUB_SHA"
+          fi
+          dotnet pack immy/packaging/*/*.csproj -c Release -p:PackageVersion="$version" -o packages
+          test -f "packages/PSScriptAnalyzer.$version.nupkg"
+          pwsh -NoProfile -File immy/probe.ps1 "packages/PSScriptAnalyzer.$version.nupkg"
+      - name: Run the analyzer suite under PowerShell 7.2
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLO https://github.com/PowerShell/PowerShell/releases/download/v7.2.24/powershell-7.2.24-linux-x64.tar.gz
+          echo '962516e172fb76ae395020a6f97c1e2350263e82290cf878ccef248cbc7b0af9  powershell-7.2.24-linux-x64.tar.gz' | sha256sum -c -
+          mkdir ps72
+          tar xzf powershell-7.2.24-linux-x64.tar.gz -C ps72
+          chmod +x ps72/pwsh
+          export PATH="$PWD/ps72:$PATH"
+          cd "$GITHUB_WORKSPACE"
+          pwsh -NoProfile -File immy/test.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: analyzer
+          path: packages/*.nupkg
+          if-no-files-found: error
+  publish:
+    if: startsWith(github.ref, 'refs/tags/immy/v')
+    needs: [allowed-paths, pack]
+    environment: immy-editor-feed
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: analyzer
+          path: packages
+      - run: immy/publish.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FEED_TOKEN: ${{ secrets.IMMY_FEED_TOKEN || github.token }}
