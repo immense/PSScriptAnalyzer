@@ -227,6 +227,8 @@ When you use the **ScriptDefinition** parameter, the **FileName** property of th
 
 ### -CommandLookupPool
 
+This parameter is hidden for use by hosts, so it does not appear in the SYNTAX blocks.
+
 A runspace pool, owned by the caller, whose session state answers the command lookups that rules
 make during this call. A host passes it so that rules see the commands of its own session. Without
 it, lookups use a process-wide cache over a default session state. The caller keeps the pool open
