@@ -261,6 +261,13 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Commands
     }
     private SwitchParameter reportSummary;
 
+    /// <summary>
+    /// A runspace pool, owned by the caller, whose session state answers the command lookups of this call.
+    /// Without it, lookups use the process-wide cache over a default session state.
+    /// </summary>
+    [Parameter(Mandatory = false, DontShow = true)]
+    public RunspacePool CommandLookupPool { get; set; }
+
     #endregion Parameters
 
     #region Overrides
@@ -270,6 +277,8 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Commands
     /// </summary>
     protected override void BeginProcessing()
     {
+      using var commandLookupScope = CommandLookupScope.Enter(CommandLookupPool);
+
       // Initialize helper
 #if DEBUG
       if (attachAndDebug)
@@ -382,6 +391,8 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Commands
     /// </summary>
     protected override void ProcessRecord()
     {
+      using var commandLookupScope = CommandLookupScope.Enter(CommandLookupPool);
+
       if (stopProcessing)
       {
         stopProcessing = false;
@@ -419,6 +430,8 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Commands
 
     protected override void EndProcessing()
     {
+      using var commandLookupScope = CommandLookupScope.Enter(CommandLookupPool);
+
       ScriptAnalyzer.Instance.CleanUp();
       base.EndProcessing();
     }

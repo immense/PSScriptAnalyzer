@@ -4,6 +4,7 @@
 using System;
 using System.Globalization;
 using System.Management.Automation;
+using System.Management.Automation.Runspaces;
 
 namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Commands
 {
@@ -49,6 +50,13 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Commands
         [ValidateCount(4, 4)]
         public int[] Range { get; set; }
 
+        /// <summary>
+        /// A runspace pool, owned by the caller, whose session state answers the command lookups of this call.
+        /// Without it, lookups use the process-wide cache over a default session state.
+        /// </summary>
+        [Parameter(Mandatory = false, DontShow = true)]
+        public RunspacePool CommandLookupPool { get; set; }
+
 #if DEBUG
         /// <summary>
         /// Attaches to an instance of a .Net debugger
@@ -65,6 +73,8 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Commands
 
         protected override void BeginProcessing()
         {
+            using var commandLookupScope = CommandLookupScope.Enter(CommandLookupPool);
+
 #if DEBUG
             if (attachAndDebug)
             {
@@ -107,6 +117,8 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Commands
 
         protected override void ProcessRecord()
         {
+            using var commandLookupScope = CommandLookupScope.Enter(CommandLookupPool);
+
             // todo add tests to check range formatting
             string formattedScriptDefinition;
             formattedScriptDefinition = Formatter.Format(ScriptDefinition, inputSettings, range, this);
@@ -115,6 +127,8 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer.Commands
 
         protected override void EndProcessing()
         {
+            using var commandLookupScope = CommandLookupScope.Enter(CommandLookupPool);
+
             ScriptAnalyzer.Instance.CleanUp();
             base.EndProcessing();
         }
