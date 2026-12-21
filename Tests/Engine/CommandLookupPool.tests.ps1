@@ -45,8 +45,17 @@ Describe 'CommandLookupPool' {
         $result.StockAfter | Should -BeFalse
     }
 
-    It 'carries the pool through Invoke-Formatter' {
-        (Invoke-LookupCase 'Formatter').Formatted | Should -BeExactly 'Get-PssaLookupProbe'
+    It 'suggests the exact casing of a function found only in the lookup pool' {
+        $result = Invoke-LookupCase 'Casing'
+        $result.StockCount | Should -Be 0
+        $result.Count | Should -Be 1
+        $result.Correction | Should -BeExactly 'Get-PssaLookupProbe'
+    }
+
+    It 'reuses the analyzer pool in Invoke-Formatter and leaves it open' {
+        $result = Invoke-LookupCase 'Formatter'
+        $result.State | Should -Be 'Opened'
+        $result.Formatted | Should -BeExactly 'Get-PssaLookupProbe'
     }
 
     It 'keeps stock lookups for a call without a pool that runs inside a call with a pool' {

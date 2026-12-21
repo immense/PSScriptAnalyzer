@@ -5,7 +5,7 @@
 # because the command cache that callers without a pool share is a process-wide singleton.
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('ExplicitPool', 'CallerWithoutPool', 'StockThenExplicitThenStock', 'Formatter', 'SameThread', 'NestedCallWithoutPool')]
+    [ValidateSet('Casing', 'ExplicitPool', 'CallerWithoutPool', 'StockThenExplicitThenStock', 'Formatter', 'SameThread', 'NestedCallWithoutPool')]
     [string] $Case,
 
     [Parameter(Mandatory)]
@@ -102,10 +102,27 @@ $result = switch ($Case) {
             StockAfter = Test-ProbeResolved -Pool $callerPool -LookupPool $null
         }
     }
+    'Casing' {
+        Import-Module $ModulePath
+        $analysis = @{
+            ScriptDefinition = 'get-pssalookupprobe'
+            IncludeRule = 'PSUseCorrectCasing'
+            Settings = @{ Rules = @{ PSUseCorrectCasing = @{ Enable = $true } } }
+        }
+        $stock = @(Invoke-ScriptAnalyzer @analysis)
+        $diagnostics = @(Invoke-ScriptAnalyzer @analysis -CommandLookupPool $lookupPool)
+        @{
+            StockCount = $stock.Count
+            Count = $diagnostics.Count
+            Correction = $diagnostics[0].SuggestedCorrections[0].Text
+        }
+    }
     'Formatter' {
         $settings = @{ IncludeRules = @('PSUseCorrectCasing'); Rules = @{ PSUseCorrectCasing = @{ Enable = $true } } }
         $formatScript = { param($LookupPool, $Settings) Invoke-Formatter -ScriptDefinition 'get-pssalookupprobe' -Settings $Settings -CommandLookupPool $LookupPool }.ToString()
-        @{ Formatted = (Invoke-InPool -Pool $callerPool -Script $formatScript -Arguments @{ LookupPool = $lookupPool; Settings = $settings })[0] }
+        $null = Test-ProbeResolved -Pool $callerPool -LookupPool $lookupPool
+        $formatted = (Invoke-InPool -Pool $callerPool -Script $formatScript -Arguments @{ LookupPool = $lookupPool; Settings = $settings })[0]
+        @{ Formatted = $formatted; State = $lookupPool.RunspacePoolStateInfo.State.ToString() }
     }
     'NestedCallWithoutPool' {
         # The inner call runs on the same thread while the outer call, which has a pool, writes its output.
