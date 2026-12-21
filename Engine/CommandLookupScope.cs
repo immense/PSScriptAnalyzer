@@ -12,6 +12,8 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer
     /// Makes command lookups of one cmdlet call use a caller-owned runspace pool. The cache flows
     /// through an <see cref="AsyncLocal{T}"/>, so rule tasks started on worker threads see it.
     /// Dispose restores the previous value, so nothing leaks to a later call on the same thread.
+    /// Script rules can keep using the pool after their 10-second timeout and after the call returns.
+    /// Keep the pool open until they finish and allow spare runspaces for concurrent calls.
     /// </summary>
     internal sealed class CommandLookupScope : IDisposable
     {

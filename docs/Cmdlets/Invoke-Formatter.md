@@ -93,9 +93,13 @@ A runspace pool, owned by the caller, whose session state answers the command lo
 make during this call. A host passes it so that rules see the commands of its own session. Without
 it, lookups use a process-wide cache over a default session state. The caller keeps the pool open
 for as long as it passes it, and closes it. Pass a pool other than the one this command runs in, with
-a runspace free for lookups: rules wait for one, and a rule that waits too long is dropped. Lookups are
+a runspace free for lookups. Lookups are
 cached for the life of the pool, so a command the pool's state gains later is not seen. Aliases are
 still read from the session state of the first caller in the process.
+
+A script rule that exceeds its 10-second timeout may be missing from the results but keeps running
+in the background and can use the pool after the call returns, so keep the pool open until the rule
+finishes and allow spare runspaces if other calls need it.
 
 ```yaml
 Type: RunspacePool
