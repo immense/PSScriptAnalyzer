@@ -16,6 +16,7 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer
   {
     private readonly ConcurrentDictionary<CommandLookupKey, Lazy<CommandInfo>> _commandInfoCache;
     private readonly RunspacePool _runspacePool;
+    private readonly bool _ownsRunspacePool;
     private bool disposed = false;
 
     /// <summary>
@@ -26,6 +27,16 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer
       _commandInfoCache = new ConcurrentDictionary<CommandLookupKey, Lazy<CommandInfo>>();
       _runspacePool = RunspaceFactory.CreateRunspacePool(1, 10);
       _runspacePool.Open();
+      _ownsRunspacePool = true;
+    }
+
+    /// <summary>
+    /// Create a cache that looks commands up in a pool its caller owns. Dispose leaves that pool open.
+    /// </summary>
+    internal CommandInfoCache(RunspacePool callerOwnedPool)
+    {
+      _commandInfoCache = new ConcurrentDictionary<CommandLookupKey, Lazy<CommandInfo>>();
+      _runspacePool = callerOwnedPool;
     }
 
     /// <summary>Dispose the runspace pool</summary>
@@ -42,7 +53,7 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer
         return;
       }
 
-      if (disposing)
+      if (disposing && _ownsRunspacePool)
       {
         _runspacePool.Dispose();
       }
