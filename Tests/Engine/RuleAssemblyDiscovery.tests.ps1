@@ -45,6 +45,9 @@ BeforeAll {
     # Add-Type gives the assembly a generated name; read it without loading the file.
     $dependencyName = [System.Reflection.AssemblyName]::GetAssemblyName($dependencyPath).Name
 
+    Add-Type -TypeDefinition 'public class UnrelatedDiscoveryFixture {}' -OutputAssembly (Join-Path $binaryFolder 'Unrelated.Host.dll')
+    Set-Content (Join-Path $binaryFolder 'Invalid.Host.dll') 'Not a managed assembly'
+
     $json = & $pwsh -NoProfile -NonInteractive -File $caseScript -ModulePath (Join-Path $moduleCopy 'PSScriptAnalyzer.psd1') -NeighbourPath $neighbourPath -PreloadAssembly ($preload -join '|')
     if ($LASTEXITCODE -ne 0) { throw "The analysis case failed: $json" }
     $result = $json | Select-Object -Last 1 | ConvertFrom-Json
@@ -61,8 +64,21 @@ Describe 'Built-in rule discovery' {
         $result.RuleNames | Should -Contain 'PSAvoidUsingCmdletAliases'
     }
 
+    It 'leaves unrelated managed assemblies unloaded and formats with invalid DLLs present' {
+        $result.UnrelatedLoaded | Should -BeFalse
+        $result.Formatted | Should -BeExactly 'gci'
+    }
+
+    It 'honours custom rules with and without default rules' {
+        $result.Custom | Should -Contain 'PSAvoidUsingCmdletAliases'
+        $result.Custom | Should -Contain 'samplerule\Measure-RequiresRunAsAdministrator'
+        $result.CustomOnly | Should -Be @('samplerule\Measure-RequiresRunAsAdministrator')
+    }
+
     It 'lists the same rules as the module without that assembly' {
         $result.RuleListError | Should -BeNullOrEmpty
-        $result.RuleCount | Should -Be @(Get-ScriptAnalyzerRule).Count
+        $result.Rules | Should -Contain 'PSDSCUseIdenticalParametersForDSC'
+        $result.Rules | Should -HaveCount 69
+        $result.Rules | Should -Be @(Get-ScriptAnalyzerRule | Select-Object -ExpandProperty RuleName | Sort-Object)
     }
 }

@@ -32,11 +32,25 @@ catch {
 }
 
 try {
-    $result.RuleCount = @(Get-ScriptAnalyzerRule).Count
+    $result.Rules = @(Get-ScriptAnalyzerRule | Select-Object -ExpandProperty RuleName | Sort-Object)
 }
 catch {
     $result.RuleListError = $_.Exception.ToString()
 }
+
+[string] $customRulePath = Join-Path $PSScriptRoot '../samplerule/samplerule.psm1'
+$custom = @(Invoke-ScriptAnalyzer -ScriptDefinition 'gci' -Settings @{
+    CustomRulePath = $CustomRulePath
+    IncludeDefaultRules = $true
+    IncludeRules = @('PSAvoidUsingCmdletAliases', 'Measure-RequiresRunAsAdministrator')
+})
+$customOnly = @(Invoke-ScriptAnalyzer -ScriptDefinition 'gci' -CustomRulePath $CustomRulePath)
+$result.Custom = @($custom.RuleName)
+$result.CustomOnly = @($customOnly.RuleName)
+$result.Formatted = Invoke-Formatter -ScriptDefinition 'gci'
+$result.UnrelatedLoaded = [bool]([AppDomain]::CurrentDomain.GetAssemblies() | Where-Object {
+    -not $_.IsDynamic -and [IO.Path]::GetFileName($_.Location) -eq 'Unrelated.Host.dll'
+})
 
 # Control: the neighbour cannot be loaded, so a passing analysis did not just meet a loadable assembly.
 try {
