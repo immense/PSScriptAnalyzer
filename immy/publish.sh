@@ -8,7 +8,8 @@ file=packages/$name
 feed=https://nuget.pkg.github.com/immense/index.json
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-dotnet nuget push "$file" --source "$feed" --api-key "$FEED_TOKEN" --skip-duplicate
+# Push from outside the checkout: its global.json pins an SDK this job does not install.
+(cd "$work" && dotnet nuget push "$OLDPWD/$file" --source "$feed" --api-key "$FEED_TOKEN" --skip-duplicate)
 base=$(curl -fsSL -u "immy:$FEED_TOKEN" "$feed" |
   jq -er 'first(.resources[] | select(."@type" | startswith("PackageBaseAddress/3.0.0")) | ."@id")')
 curl -fsSL --retry 6 --retry-all-errors -u "immy:$FEED_TOKEN" -o "$work/feed" \
