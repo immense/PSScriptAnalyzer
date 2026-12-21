@@ -866,10 +866,23 @@ namespace Microsoft.Windows.PowerShell.ScriptAnalyzer
         }
 
 
+        // The assemblies that hold the built-in loggers and rules. Rule discovery loads only these, not every
+        // assembly beside this one: an application that hosts the analyzer has its own assemblies in that
+        // folder, and one with a missing dependency made every analysis fail. User rules come in through
+        // -CustomRulePath.
+        private static readonly string s_engineAssemblyName = typeof(ScriptAnalyzer).Assembly.GetName().Name;
+        private static readonly string[] s_builtinAssemblyNames =
+        {
+            s_engineAssemblyName,
+            s_engineAssemblyName + ".BuiltinRules",
+        };
+
         private IEnumerable<T> GetInterfaceImplementationsFromAssembly<T>() where T : class
         {
             string dirName = Path.GetDirectoryName(typeof(ScriptAnalyzer).GetTypeInfo().Assembly.Location);
-            var dllPaths = Directory.EnumerateFiles(dirName, "*.dll", SearchOption.TopDirectoryOnly);
+            var dllPaths = s_builtinAssemblyNames
+                .Select(name => Path.Combine(dirName, name + ".dll"))
+                .Where(File.Exists);
             var objects = new List<T>();
             foreach (var dllPath in dllPaths)
             {
