@@ -69,3 +69,19 @@ Describe 'CommandLookupPool' {
         $result.StockAfter | Should -BeFalse
     }
 }
+
+Describe 'CommandLookupPool validation' {
+    It 'rejects a closed pool before analysis' {
+        foreach ($assembly in $preload) { Add-Type -Path $assembly }
+        $pool = [runspacefactory]::CreateRunspacePool()
+        try {
+            $pool.Open()
+            $pool.Close()
+            { Invoke-ScriptAnalyzer -ScriptDefinition '1' -CommandLookupPool $pool -ErrorAction Stop } |
+                Should -Throw '*CommandLookupPool*Opened*Closed*'
+        }
+        finally {
+            $pool.Dispose()
+        }
+    }
+}
